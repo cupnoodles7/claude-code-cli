@@ -13,14 +13,34 @@ public class Main {
 
         String prompt = args[1];
 
-        String apiKey = System.getenv("OPENROUTER_API_KEY");
-        String baseUrl = System.getenv("OPENROUTER_BASE_URL");
-        if (baseUrl == null || baseUrl.isEmpty()) {
-            baseUrl = "https://openrouter.ai/api/v1";
-        }
+        // Check if using local ollama
+        boolean useLocalOllama = "true".equals(System.getenv("USE_LOCAL_OLLAMA"));
 
-        if (apiKey == null || apiKey.isEmpty()) {
-            throw new RuntimeException("OPENROUTER_API_KEY is not set");
+        String apiKey;
+        String baseUrl;
+        String model;
+
+        if (useLocalOllama) {
+            // Use local ollama instance
+            apiKey = "dummy-key"; // required by SDk, ignored by Ollama
+            baseUrl = System.getenv()
+        .getOrDefault(
+            "OLLAMA_BASE_URL",
+            "http://localhost:11434/v1");
+            model = System.getenv().getOrDefault("MODEL", "llama3.1:8b");
+            System.err.println("Using local ollama model: " + model);
+        } else {
+            // Use OpenRouter API
+            apiKey = System.getenv("OPENROUTER_API_KEY");
+            baseUrl = System.getenv("OPENROUTER_BASE_URL");
+            if (baseUrl == null || baseUrl.isEmpty()) {
+                baseUrl = "https://openrouter.ai/api/v1";
+            }
+            model = System.getenv().getOrDefault("MODEL", "anthropic/claude-haiku-4.5");
+
+            if (apiKey == null || apiKey.isEmpty()) {
+                throw new RuntimeException("OPENROUTER_API_KEY is not set");
+            }
         }
 
         OpenAIClient client = OpenAIOkHttpClient.builder()
@@ -30,7 +50,7 @@ public class Main {
 
         ChatCompletion response = client.chat().completions().create(
                 ChatCompletionCreateParams.builder()
-                        .model("anthropic/claude-haiku-4.5")
+                        .model(model)
                         .addUserMessage(prompt)
                         .build());
 
@@ -38,11 +58,8 @@ public class Main {
             throw new RuntimeException("no choices in response");
         }
 
-        // You can use print statements as follows for debugging, they'll be visible
-        // when running tests.
-        System.err.println("Logs from your program will appear here!");
-
-        // TODO: Uncomment the line below to pass the first stage
-        System.out.print(response.choices().get(0).message().content().orElse(""));
+       
+        System.out.print(response.choices().get(0).message().content().orElseThrow(() ->
+            new RuntimeException("Empty response content"));
     }
 }
